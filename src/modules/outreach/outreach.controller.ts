@@ -22,6 +22,7 @@ import {
 } from "./outreach-draft.service.js";
 
 import { opportunityOwnershipService } from "./opportunity-ownership.service.js";
+import { usageLedgerService } from "./usage-ledger.service.js";
 
 interface OperatorLocals {
   operator: { id: string; name: string };
@@ -62,6 +63,17 @@ export async function listMyOpportunities(_req: Request, res: Response) {
   );
 
   return res.status(200).json({ data: opportunities });
+}
+
+/**
+ * This month's credit spend for the signed-in user, per kind and provider.
+ */
+export async function getOutreachUsage(_req: Request, res: Response) {
+  const { operator } = res.locals as OperatorLocals;
+
+  const summary = await usageLedgerService.summary(operator.id);
+
+  return res.status(200).json({ data: summary });
 }
 
 export async function getOutreachTargets(req: Request, res: Response) {

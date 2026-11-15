@@ -27,6 +27,7 @@ import {
   writeEnrichmentLookup,
   type EnrichmentCacheStats,
 } from "./enrichment-cache.service.js";
+import { usageLedgerService } from "./usage-ledger.service.js";
 import { rankTargets, type RankedTarget } from "./persona.ranking.js";
 
 export class OutreachOpportunityNotFoundError extends Error {
@@ -121,10 +122,14 @@ async function loadTargets(opportunityId: string) {
  * Read-only: spends no enrichment credits.
  */
 export async function listOutreachTargets(opportunityId: string) {
-  const { company, targets } = await loadTargets(opportunityId);
+  const { opportunity, company, targets } = await loadTargets(opportunityId);
 
+  /*
+   * Only the contacts enriched for this card's owner. A colleague researching
+   * the same company is a separate card with separate contacts.
+   */
   const contacts = await prisma.contact.findMany({
-    where: { companyId: company.id },
+    where: { companyId: company.id, ownerId: opportunity.ownerId },
     orderBy: { createdAt: "asc" },
   });
 
@@ -152,14 +157,15 @@ export async function enrichOutreachContacts(
 ): Promise<EnrichmentReport> {
   const limit = Math.min(Math.max(options.limit ?? 3, 1), 10);
 
-  const { company, targets } = await loadTargets(opportunityId);
+  const { opportunity, company, targets } = await loadTargets(opportunityId);
+  const ownerId = opportunity.ownerId;
   const domain = extractDomain(company.website);
   const hunterConfigured = isHunterConfigured();
   const apolloConfigured = isApolloConfigured();
   const providerConfigured = hunterConfigured || apolloConfigured;
 
   const existingContacts = await prisma.contact.findMany({
-    where: { companyId: company.id },
+    where: { companyId: company.id, ownerId },
   });
 
   const byLinkedIn = new Map<string, (typeof existingContacts)[number]>();
@@ -295,6 +301,20 @@ export async function enrichOutreachContacts(
       await writeEnrichmentLookup(cacheKeys, lookup);
     }
 
+    /*
+     * Providers charge per found address, so that is what the ledger records.
+     * A cache hit and a miss cost nothing and are deliberately not billed.
+     */
+    if (!servedFromCache && lookup) {
+      await usageLedgerService.record({
+        ownerId: ownerId ?? "",
+        kind: "ENRICHMENT",
+        provider: lookup.provider,
+        credits: 1,
+        opportunityId: opportunity.id,
+      });
+    }
+
     if (!lookup) {
       skipped.push({
         name: target.name,
@@ -305,6 +325,7 @@ export async function enrichOutreachContacts(
         const created = await prisma.contact.create({
           data: {
             companyId: company.id,
+            ownerId,
             name: target.name,
             title: target.title,
             linkedinUrl: target.linkedinUrl,
@@ -331,6 +352,7 @@ export async function enrichOutreachContacts(
     const conflicting = byEmail.get(lookup.email.toLowerCase());
 
     const data = {
+      ownerId,
       name: target.name,
       title: target.title,
       email: lookup.email,

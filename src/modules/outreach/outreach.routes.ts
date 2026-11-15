@@ -10,6 +10,7 @@ import {
   createOutreachDraft,
   enrichContacts,
   getOutreachTargets,
+  getOutreachUsage,
   listMyOpportunities,
   listOutreachDrafts,
   rejectOutreachDraft,
@@ -34,6 +35,15 @@ outreachRouter.get(
   "/outreach/opportunities",
   requireSponzillaAdmin,
   asyncHandler(listMyOpportunities),
+);
+
+/**
+ * This month's credit spend for the signed-in user.
+ */
+outreachRouter.get(
+  "/outreach/usage",
+  requireSponzillaAdmin,
+  asyncHandler(getOutreachUsage),
 );
 
 /**

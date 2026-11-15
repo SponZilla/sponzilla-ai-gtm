@@ -32,6 +32,11 @@ model Contact {
   companyId String
   company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  /// The user this contact was enriched for. Contacts are per-user: two users
+  /// researching the same company keep separate rows, so one never sees or
+  /// reuses an address the other paid for.
+  ownerId String?
+
   name  String
   title String?
 
@@ -51,9 +56,36 @@ model Contact {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([companyId, email])
+  @@unique([ownerId, companyId, email])
   @@index([companyId])
+  @@index([ownerId])
   @@index([emailStatus])
+}
+
+/// One billable action, attributed to the user who triggered it.
+///
+/// Enrichment and drafting both spend real money on somebody's behalf, so the
+/// ledger records who, what, and how many credits — the raw material for a
+/// per-user allowance when tiers arrive.
+model UsageEvent {
+  id      String @id @default(uuid())
+  ownerId String
+
+  /// ENRICHMENT or DRAFT_GENERATION.
+  kind     String
+  /// HUNTER, APOLLO or GEMINI.
+  provider String
+  /// Provider units consumed: 1 per found address, 1 per generated draft.
+  credits Int @default(1)
+
+  opportunityId String?
+  contactId     String?
+  metadata      Json?
+
+  createdAt DateTime @default(now())
+
+  @@index([ownerId, createdAt])
+  @@index([kind])
 }
 
 /// One enrichment answer, cached so the same identity is never paid for twice.

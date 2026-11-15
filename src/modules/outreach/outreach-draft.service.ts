@@ -9,6 +9,7 @@ import { prisma } from "../../lib/prisma.js";
 import { generateOutreachDraft } from "./email-draft.generator.js";
 
 import { OutreachOpportunityNotFoundError } from "./contact-enrichment.service.js";
+import { usageLedgerService } from "./usage-ledger.service.js";
 
 export class DraftContactNotFoundError extends Error {
   constructor() {
@@ -64,7 +65,16 @@ export const outreachDraftService = {
       where: { id: input.contactId },
     });
 
-    if (!contact || contact.companyId !== opportunity.companyId) {
+    /*
+     * The contact must belong to this card and to the same user: contacts are
+     * per-user, so a colleague's enriched address is not a valid recipient
+     * here even at the same company.
+     */
+    if (
+      !contact ||
+      contact.companyId !== opportunity.companyId ||
+      contact.ownerId !== opportunity.ownerId
+    ) {
       throw new DraftContactNotFoundError();
     }
 
@@ -109,7 +119,7 @@ export const outreachDraftService = {
       brief,
     });
 
-    return prisma.outreachDraft.create({
+    const draft = await prisma.outreachDraft.create({
       data: {
         opportunityId: opportunity.id,
         contactId: contact.id,
@@ -129,6 +139,18 @@ export const outreachDraftService = {
       },
       include: { contact: true },
     });
+
+    await usageLedgerService.record({
+      ownerId: opportunity.ownerId ?? "",
+      kind: "DRAFT_GENERATION",
+      provider: "GEMINI",
+      credits: 1,
+      opportunityId: opportunity.id,
+      contactId: contact.id,
+      metadata: { model: generated.modelVersion },
+    });
+
+    return draft;
   },
 
   async list(opportunityId: string) {
