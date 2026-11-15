@@ -90,6 +90,7 @@ Deploy from the `sponzilla-market-intelligence` repo on Vercel.
 
 | Variable | Value |
 |---|---|
+| `DATABASE_URL` | Postgres URI for research runs and opportunities (the MI tables live in the same database as GTM) |
 | `RESEARCH_API_KEY` | shared secret accepted by `POST /api/v1/research` |
 | `TAVILY_API_KEY` | primary search provider |
 | `BRAVE_API_KEY` | fallback search provider |
