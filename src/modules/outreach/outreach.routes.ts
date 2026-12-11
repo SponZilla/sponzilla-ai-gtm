@@ -2,7 +2,7 @@ import { Router } from "express";
 
 import { adminRateLimiter } from "../../middleware/admin-rate-limiter.js";
 import { asyncHandler } from "../../middleware/async-handler.js";
-import { requireInternalAdmin } from "../../middleware/require-internal-admin.js";
+import { requireOperatorAccess } from "../../middleware/require-operator-access.js";
 import { requireSponzillaAdmin } from "../../middleware/require-sponzilla-admin.js";
 
 import {
@@ -51,7 +51,7 @@ outreachRouter.get(
  */
 outreachRouter.get(
   "/opportunities/:id/outreach-targets",
-  requireInternalAdmin,
+  requireOperatorAccess,
   asyncHandler(getOutreachTargets),
 );
 
@@ -60,7 +60,7 @@ outreachRouter.get(
  */
 outreachRouter.post(
   "/opportunities/:id/enrich-contacts",
-  requireInternalAdmin,
+  requireOperatorAccess,
   asyncHandler(enrichContacts),
 );
 
@@ -69,13 +69,13 @@ outreachRouter.post(
  */
 outreachRouter.post(
   "/opportunities/:id/outreach-drafts",
-  requireInternalAdmin,
+  requireOperatorAccess,
   asyncHandler(createOutreachDraft),
 );
 
 outreachRouter.get(
   "/opportunities/:id/outreach-drafts",
-  requireInternalAdmin,
+  requireOperatorAccess,
   asyncHandler(listOutreachDrafts),
 );
 

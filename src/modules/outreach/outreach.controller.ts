@@ -29,6 +29,18 @@ interface OperatorLocals {
 }
 
 const opportunityParamsSchema = z.object({ id: z.string().uuid() });
+
+/**
+ * A browser session may only touch the cards it owns; the server key, which
+ * belongs to no person, is not restricted.
+ */
+async function requireCardAccess(res: Response, opportunityId: string) {
+  const operatorId = (res.locals as Partial<OperatorLocals>).operator?.id;
+
+  if (operatorId) {
+    await opportunityOwnershipService.assertOwnedBy(opportunityId, operatorId);
+  }
+}
 const draftParamsSchema = z.object({ id: z.string().uuid() });
 
 const enrichBodySchema = z
@@ -84,6 +96,8 @@ export async function getOutreachTargets(req: Request, res: Response) {
   }
 
   try {
+    await requireCardAccess(res, parsed.data.id);
+
     const result = await listOutreachTargets(parsed.data.id);
     return res.status(200).json({ data: result });
   } catch (error) {
@@ -108,6 +122,8 @@ export async function enrichContacts(req: Request, res: Response) {
   }
 
   try {
+    await requireCardAccess(res, parsedParams.data.id);
+
     const result = await enrichOutreachContacts(parsedParams.data.id, {
       limit: parsedBody.data.limit,
     });
@@ -135,6 +151,8 @@ export async function createOutreachDraft(req: Request, res: Response) {
   }
 
   try {
+    await requireCardAccess(res, parsedParams.data.id);
+
     const draft = await outreachDraftService.create(
       parsedParams.data.id,
       parsedBody.data,
@@ -182,6 +200,16 @@ export async function listOutreachDrafts(req: Request, res: Response) {
     return res.status(400).json({ error: "INVALID_OPPORTUNITY_ID" });
   }
 
+  try {
+    await requireCardAccess(res, parsed.data.id);
+  } catch (error) {
+    if (error instanceof OutreachOpportunityNotFoundError) {
+      return res.status(404).json({ error: "OPPORTUNITY_NOT_FOUND" });
+    }
+
+    throw error;
+  }
+
   const drafts = await outreachDraftService.list(parsed.data.id);
 
   return res.status(200).json({ data: drafts });
@@ -195,6 +223,11 @@ export async function approveOutreachDraft(req: Request, res: Response) {
   }
 
   try {
+    await opportunityOwnershipService.assertDraftOwnedBy(
+      parsed.data.id,
+      res.locals.operator.id,
+    );
+
     const draft = await outreachDraftService.approve(
       parsed.data.id,
       res.locals.operator,
@@ -225,6 +258,11 @@ export async function rejectOutreachDraft(req: Request, res: Response) {
   }
 
   try {
+    await opportunityOwnershipService.assertDraftOwnedBy(
+      parsed.data.id,
+      res.locals.operator.id,
+    );
+
     const draft = await outreachDraftService.reject(
       parsed.data.id,
       res.locals.operator,
