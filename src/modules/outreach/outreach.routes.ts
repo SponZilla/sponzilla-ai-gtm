@@ -25,11 +25,12 @@ export const outreachRouter = Router();
 outreachRouter.use(adminRateLimiter);
 
 /**
- * The operator's own cards only: those generated from their own research
- * requests. There is no shared pool, so nothing here is claimable.
+ * Every path here starts with /outreach/.
  *
- * Kept under /outreach/ so it cannot be shadowed by the internal-admin
- * opportunity router mounted on /api/v1/opportunities.
+ * The internal-admin opportunity router is mounted on /api/v1/opportunities
+ * and checks its key before any route matches, so a path such as
+ * /opportunities/:id/enrich-contacts would be answered by that router's 401
+ * and never reach this one.
  */
 outreachRouter.get(
   "/outreach/opportunities",
@@ -48,9 +49,10 @@ outreachRouter.get(
 
 /**
  * Who to contact, ranked by persona fit, with LinkedIn URLs.
+ * Read-only: the card owner's session may call it, and it costs no credits.
  */
 outreachRouter.get(
-  "/opportunities/:id/outreach-targets",
+  "/outreach/opportunities/:id/targets",
   requireOperatorAccess,
   asyncHandler(getOutreachTargets),
 );
@@ -59,7 +61,7 @@ outreachRouter.get(
  * Spend enrichment credits to turn targets into Contact rows.
  */
 outreachRouter.post(
-  "/opportunities/:id/enrich-contacts",
+  "/outreach/opportunities/:id/enrich-contacts",
   requireOperatorAccess,
   asyncHandler(enrichContacts),
 );
@@ -68,13 +70,13 @@ outreachRouter.post(
  * Generate a draft email for one verified contact.
  */
 outreachRouter.post(
-  "/opportunities/:id/outreach-drafts",
+  "/outreach/opportunities/:id/drafts",
   requireOperatorAccess,
   asyncHandler(createOutreachDraft),
 );
 
 outreachRouter.get(
-  "/opportunities/:id/outreach-drafts",
+  "/outreach/opportunities/:id/drafts",
   requireOperatorAccess,
   asyncHandler(listOutreachDrafts),
 );
@@ -84,13 +86,13 @@ outreachRouter.get(
  * draft. Approving records a decision; it does not send anything.
  */
 outreachRouter.post(
-  "/outreach-drafts/:id/approve",
+  "/outreach/drafts/:id/approve",
   requireSponzillaAdmin,
   asyncHandler(approveOutreachDraft),
 );
 
 outreachRouter.post(
-  "/outreach-drafts/:id/reject",
+  "/outreach/drafts/:id/reject",
   requireSponzillaAdmin,
   asyncHandler(rejectOutreachDraft),
 );
